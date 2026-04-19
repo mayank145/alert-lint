@@ -1,0 +1,94 @@
+---
+# sample_rules.yaml — deliberately contains both bad and good rules so you
+# can demonstrate every check the linter catches during an interview.
+
+groups:
+
+  # -----------------------------------------------------------------------
+  # bad-alerts: every rule here has at least one quality issue
+  # -----------------------------------------------------------------------
+  - name: bad-alerts
+    rules:
+
+      # Triggers: MISSING_FOR_CLAUSE, MISSING_SEVERITY_LABEL,
+      #           MISSING_SUMMARY, MISSING_DESCRIPTION, MISSING_RUNBOOK,
+      #           BROAD_SELECTOR
+      - alert: HighCpuUsage
+        expr: cpu_usage > 0.9
+
+      # Triggers: SHORT_FOR_DURATION, MISSING_DESCRIPTION, MISSING_RUNBOOK
+      - alert: ServiceDown
+        expr: up{job="api"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Service is down"
+
+      # Triggers: ABSENT_WITHOUT_FOR, MISSING_SEVERITY_LABEL,
+      #           MISSING_SUMMARY, MISSING_DESCRIPTION, MISSING_RUNBOOK
+      - alert: MetricMissing
+        expr: absent(my_custom_metric)
+        labels:
+          team: platform
+
+      # Triggers: BROAD_SELECTOR, MISSING_RUNBOOK
+      - alert: HighMemoryUsage
+        expr: memory_usage_bytes > 8589934592
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Memory usage is high"
+          description: "A node is using more than 8 GB of memory."
+
+  # -----------------------------------------------------------------------
+  # duplicate-name: same alert name appears in a different group
+  # -----------------------------------------------------------------------
+  - name: duplicate-name
+    rules:
+
+      # Triggers: DUPLICATE_ALERT_NAME (same name as the rule above)
+      - alert: ServiceDown
+        expr: up{job="database"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Database is down"
+          description: "The database job has been unreachable for 2 minutes."
+          runbook: "https://wiki.example.com/runbooks/database-down"
+
+  # -----------------------------------------------------------------------
+  # good-alerts: well-formed rules that should produce zero findings
+  # -----------------------------------------------------------------------
+  - name: good-alerts
+    rules:
+
+      - alert: GpuTemperatureHigh
+        expr: gpu_temperature_celsius{datacenter="us-east", env="prod"} > 85
+        for: 5m
+        labels:
+          severity: warning
+          team: infra
+        annotations:
+          summary: "GPU temperature above 85 °C on {{ $labels.instance }}"
+          description: >-
+            GPU {{ $labels.instance }} in {{ $labels.datacenter }} has been
+            above 85 °C for 5 minutes (current: {{ $value }}°C). Check cooling.
+          runbook: "https://wiki.example.com/runbooks/gpu-overheating"
+
+      - alert: HighErrorRate
+        expr: >-
+          rate(http_requests_total{status=~"5..", env="prod", service="api"}[5m])
+          / rate(http_requests_total{env="prod", service="api"}[5m]) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+          team: platform
+        annotations:
+          summary: "Error rate above 5 % on {{ $labels.service }}"
+          description: >-
+            {{ $labels.service }} is returning HTTP 5xx errors at
+            {{ $value | humanizePercentage }}. Investigate recent deploys.
+          runbook: "https://wiki.example.com/runbooks/high-error-rate"
